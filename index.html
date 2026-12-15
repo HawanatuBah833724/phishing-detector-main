@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="PhishGuard checks a link for phishing using a machine-learning model, VirusTotal, WHOIS and DNS.">
+  <title>PhishGuard · Is this link safe?</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FF6B35'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 8.7-8 10.5C11.4 23.7 8 20 8 15V9z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 15.5l2.5 2.5 4.5-5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<a class="skip-link" href="#scan">Skip to the scanner</a>
+
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="/" aria-label="PhishGuard home">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="#FF6B35"/>
+        <path d="M16 6l8 3v6c0 5-3.4 8.7-8 10.5C11.4 23.7 8 20 8 15V9z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M12.5 15.5l2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>PhishGuard</span>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a href="#scan">Scan</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <p class="model-chip" title="Accuracy on a held-out test set from the PhiUSIIL dataset">
+      <strong>{{ accuracy }}%</strong> model accuracy
+    </p>
+  </div>
+</header>
+
+<section class="hero" id="scan">
+  <span class="hero-ring hero-ring-a" aria-hidden="true"></span>
+  <span class="hero-ring hero-ring-b" aria-hidden="true"></span>
+  <div class="container hero-inner">
+    <div class="hero-copy">
+      <h1>Is this link safe?<br>Find out before you click.</h1>
+      <p>Paste a URL and get a risk score in under a second. PhishGuard then cross-checks VirusTotal, WHOIS and DNS for a second opinion.</p>
+    </div>
+
+    <div class="scanner">
+      <div class="tabs" role="tablist" aria-label="Scanner" id="hero-tabs">
+        <button class="tab is-active" role="tab" id="tab-scan" aria-controls="pane-scan" aria-selected="true" type="button">Scan URL</button>
+        <button class="tab" role="tab" id="tab-history" aria-controls="pane-history" aria-selected="false" tabindex="-1" type="button">Recent scans <span class="count" id="history-count">0</span></button>
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="pane-scan" aria-labelledby="tab-scan">
+        <form id="scan-form" class="scan-form" autocomplete="off" novalidate>
+          <label class="visually-hidden" for="url-input">URL to scan</label>
+          <div class="field">
+            <input id="url-input" name="url" type="text" inputmode="url" placeholder="Paste a URL, e.g. https://example.com/login" spellcheck="false" autocapitalize="off" maxlength="2048" required aria-describedby="form-error">
+            <button type="button" id="clear-btn" class="clear-btn" aria-label="Clear URL" title="Clear" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <button type="submit" id="scan-btn" class="btn btn-primary"><span class="btn-label">Scan URL</span></button>
+        </form>
+        <p class="form-error" id="form-error" role="alert" hidden></p>
+        <div class="examples" id="examples">
+          <span>Try:</span>
+          <button type="button" class="chip-btn" data-url="https://github.com/anthropics/anthropic-sdk-python/blob/main/src/anthropic/resources/messages.py">Long GitHub link</button>
+          <button type="button" class="chip-btn" data-url="http://paypa1-secure-login.com/verify-account">Fake PayPal</button>
+          <button type="button" class="chip-btn" data-url="http://185.234.12.9:8080/signin@bank/update%20info">IP address login</button>
+        </div>
+      </div>
+
+      <div class="tabpanel" role="tabpanel" id="pane-history" aria-labelledby="tab-history" hidden>
+        <p class="empty" id="history-empty">Links you scan will appear here.</p>
+        <ul class="history-list" id="history-log"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="container results" id="result-zone" aria-live="polite" hidden>
+
+  <article class="panel skeleton-card" id="radar-panel" aria-label="Analyzing the link">
+    <div class="skeleton skeleton-title"></div>
+    <div class="skeleton skeleton-line"></div>
+    <div class="skeleton skeleton-bar"></div>
+  </article>
+
+  <article class="panel notice-error" id="error-panel" role="alert" hidden>
+    <h2>Couldn't scan that link</h2>
+    <p id="error-text">Something went wrong.</p>
+  </article>
+
+  <div class="results-grid" id="results-grid" hidden>
+
+    <aside class="score-card" id="score-card">
+      <div class="ring" role="img" id="risk-ring-wrap" aria-label="Risk score">
+        <svg viewBox="0 0 140 140" width="168" height="168" aria-hidden="true">
+          <circle class="ring-bg" cx="70" cy="70" r="58"/>
+          <circle class="ring-fg" id="ring-fg" cx="70" cy="70" r="58" transform="rotate(-90 70 70)"/>
+        </svg>
+        <div class="ring-text">
+          <strong id="ring-value">0</strong>
+          <span>risk / 100</span>
+        </div>
+      </div>
+      <h2 class="score-verdict" id="verdict-label">—</h2>
+      <p class="score-sub" id="verdict-confidence">—</p>
+      <div class="score-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="rescan-btn">Rescan</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="copy-btn">Copy URL</button>
+      </div>
+      <a class="vt-link" id="vt-link" target="_blank" rel="noopener noreferrer" hidden>Open VirusTotal report ↗</a>
+    </aside>
+
+    <section class="result-main">
+      <div class="banner" id="banner">
+        <p class="banner-title" id="banner-title">—</p>
+        <p class="banner-url mono" id="meta-url">—</p>
+        <div class="banner-chips">
+          <span class="chip"><span class="chip-k">Domain</span> <span class="mono" id="meta-domain">—</span></span>
+          <span class="chip"><span class="chip-k">TLD</span> <span class="mono" id="meta-tld">—</span></span>
+        </div>
+      </div>
+
+      <div class="tabs tabs-line" role="tablist" aria-label="Result sections" id="result-tabs">
+        <button class="tab is-active" role="tab" id="rtab-detection" aria-controls="rpane-detection" aria-selected="true" type="button">Detection</button>
+        <button class="tab" role="tab" id="rtab-details" aria-controls="rpane-details" aria-selected="false" tabindex="-1" type="button">Details</button>
+        <button class="tab" role="tab" id="rtab-signals" aria-controls="rpane-signals" aria-selected="false" tabindex="-1" type="button">Signals</button>
+      </div>
+
+      <div class="panel panel-flush">
+        <div class="tabpanel" role="tabpanel" id="rpane-detection" aria-labelledby="rtab-detection">
+          <table class="table">
+            <thead><tr><th scope="col">Source</th><th scope="col">Result</th><th scope="col">What it found</th></tr></thead>
+            <tbody id="detection-body"></tbody>
+          </table>
+          <p class="override" id="holistic-override" hidden></p>
+        </div>
+
+        <div class="tabpanel" role="tabpanel" id="rpane-details" aria-labelledby="rtab-details" hidden>
+          <table class="table table-kv">
+            <tbody id="details-body"></tbody>
+          </table>
+        </div>
+
+        <div class="tabpanel" role="tabpanel" id="rpane-signals" aria-labelledby="rtab-signals" hidden>
+          <p class="pane-note">What the model looked at in this URL. A long URL is not a warning sign on its own.</p>
+          <ul class="signal-list" id="signal-log"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<section class="how container" id="how">
+  <h2>How a link is checked</h2>
+  <ol class="how-grid">
+    <li><strong>Model</strong><span>A random forest trained on 235,795 URLs scores the address itself, instantly and without visiting it.</span></li>
+    <li><strong>VirusTotal</strong><span>About 90 security vendors are asked what they know about the link.</span></li>
+    <li><strong>Domain age</strong><span>WHOIS shows when the domain was registered. Brand-new domains are a common red flag.</span></li>
+    <li><strong>DNS</strong><span>Confirms the domain actually resolves and shows where it points.</span></li>
+  </ol>
+</section>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>{{ accuracy }}% accuracy and {{ auc }}% ROC AUC on held-out PhiUSIIL data. A scan is a warning sign, not a guarantee. Never enter credentials on a site you don't trust.</p>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
