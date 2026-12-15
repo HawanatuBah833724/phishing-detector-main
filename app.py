@@ -26,7 +26,7 @@ logger = logging.getLogger("phishguard")
 # Configuration (all values can be overridden through environment variables)  #
 # --------------------------------------------------------------------------- #
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.path.join(APP_DIR, "model", "phishing_model.pkl")
+MODEL_PATH = os.path.join(APP_DIR,  "phishing_model.pkl")
 MAX_URL_LENGTH = 2048
 HOST = os.getenv("HOST", "127.0.0.1")
 PORT = int(os.getenv("PORT", "5000"))
